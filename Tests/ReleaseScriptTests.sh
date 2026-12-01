@@ -46,14 +46,14 @@ chmod +x "$STUBS"/*
 export STAPLER=$STUBS/stapler SPCTL=$STUBS/spctl
 # gh stand-in: logs its arguments (and the notes file) to $GH_LOG. `gh api …/releases` prints the
 # published release tags listed in $GH_RELEASES (one per line) or fails with GH_API_RC; `gh api
-# …/commits/tags/<tag>` resolves the tag in $GITHUB_GIT, the bare repo standing in for github.com.
+# …/commits/refs/tags/<tag>` resolves the tag in $GITHUB_GIT, the bare repo standing in for github.com.
 mkdir -p "$STUBS/ghpath"
 print -r -- '#!/bin/zsh
 print -r -- "gh $*" >> "$GH_LOG"
 if [[ $1 == api ]]; then
     p=${${(M)@:#repos/*}[1]}
     case $p in
-        */commits/tags/*) git -C "$GITHUB_GIT" rev-parse -q --verify "refs/tags/${p##*/commits/tags/}^{commit}" || exit 1 ;;
+        */commits/refs/tags/*) git -C "$GITHUB_GIT" rev-parse -q --verify "refs/tags/${p##*/commits/refs/tags/}^{commit}" || exit 1 ;;
         */releases) [[ -n ${GH_API_RC:-} ]] && exit $GH_API_RC; cat "$GH_RELEASES" 2>/dev/null ;;
         *) exit 1 ;;
     esac
