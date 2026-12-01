@@ -29,7 +29,7 @@ jobs:
   preflight:
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Tag matches VERSION
         run: scripts/release-check.sh "$GITHUB_REF_NAME"
       # A re-run of a published tag can't publish, so it must not queue and displace a waiting release.
@@ -54,7 +54,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # CFBundleVersion is the commit count
 
