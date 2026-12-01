@@ -4,86 +4,129 @@
 
 Middle-click a Dock icon and that app's windows jump to the screen you're looking at.
 
-If you use more than one display on a Mac, you know the routine: you click an app in the Dock, nothing shows up on the screen in front of you, and the window is sitting off on your other monitor. EasyMove fixes that. Middle-click (or ⌃⌥-click) any running app's Dock icon, and all of its windows move straight to the display under your pointer and come to the front.
+If you use more than one display, you know the routine: you click an app in the Dock, nothing shows up
+in front of you, and the window is sitting on your other monitor. With EasyMove you middle-click (or
+⌃⌥-click) the app's Dock icon instead, and all of its windows move to the display under your pointer
+and come to the front.
 
-![Calculator moved from the left display to the right display after middle-clicking its Dock icon](docs/images/2-moved.jpg)
+![Two displays: Calculator sits on the left screen while its Dock icon is middle-clicked on the right screen](docs/images/1-dock-click.jpg)
 
-## What it does
+## Features
 
-- **Middle-click or ⌃⌥-click** (Control+Option) a running app's Dock icon to bring all of its windows to the screen under your mouse and activate the app.
-- **Keeps window layout**: each window keeps its relative position (top-left stays top-left) and shrinks to fit if the target display is smaller.
-- **Rescues off-screen windows**: windows stranded off-screen—like after unplugging a monitor—are centered on the target display.
-- **Handles window states sensibly**: minimized windows are restored; full-screen windows are left alone.
-- **Stays out of the way**: clicks on non-running apps, folders, stacks, and the Trash pass straight through to the Dock as usual.
-- **Menu bar only**: no Dock icon of its own, with *Launch at login* in Settings (menu bar icon → Settings…).
+- **Middle-click or ⌃⌥-click** (Control+Option) a running app's Dock icon to bring all of its windows
+  to the screen under the pointer and activate the app.
+- **Keeps your layout**: each window keeps its relative position (top-left stays top-left) and shrinks
+  to fit if the target display is smaller.
+- **Rescues lost windows**: windows stranded off-screen, for example after unplugging a monitor, are
+  centered on the target display.
+- **Handles window states**: minimized windows are restored, full-screen windows are left alone.
+- **Stays out of the way**: clicks on apps that aren't running, folders, stacks and the Trash go to the
+  Dock as usual.
+- **Menu bar only**: no Dock icon of its own. The menu shows whether EasyMove is ready, and the icon
+  turns into a warning triangle when the Accessibility permission is missing.
 
-![Two displays: Calculator sits on the left screen while middle-clicking its Dock icon on the right screen](docs/images/1-dock-click.jpg)
-*Middle-click or ⌃⌥-click a Dock icon on the display where you want the app's windows.*
+![Calculator moved to the right display after middle-clicking its Dock icon there](docs/images/2-moved.jpg)
+*After the click, the windows are on the display you clicked on.*
 
-![EasyMove menu bar menu showing status and controls](docs/images/3-menu-bar.jpg)
-*EasyMove lives quietly in your menu bar and shows whether it is ready to move windows.*
+![EasyMove's menu bar menu: status line, About, Check for Updates, Copy Diagnostics, Settings and Quit](docs/images/3-menu-bar.jpg)
+*The menu bar menu shows whether EasyMove is ready to move windows.*
+
+![EasyMove Settings with Launch at login and the Updates section](docs/images/4-settings.jpg)
+*Settings: Launch at login and updates.*
 
 ## Download & install
 
-1. Download `EasyMove-1.0.0.zip` from the [latest GitHub Release](https://github.com/S4kr0s/EasyMove/releases/latest).
-2. Unzip it, drag **EasyMove.app** into `/Applications`, and open it. EasyMove is signed with an Apple Developer ID and notarized, so it opens without Gatekeeper warnings.
-3. On first launch, macOS asks for **Accessibility** access. Enable EasyMove in **System Settings → Privacy & Security → Accessibility**.
-   - Why? macOS requires Accessibility permission to see clicks on the Dock and to move other apps' windows.
-   - EasyMove detects the permission automatically and starts working within a second—no relaunch needed.
-4. Optional: click the EasyMove icon in the menu bar, open **Settings…**, and turn on **Launch at login**.
+1. Download `EasyMove-<version>.zip` from the [latest release](https://github.com/S4kr0s/EasyMove/releases/latest).
+2. Unzip it, move **EasyMove.app** to `/Applications` and open it. It is signed with an Apple Developer
+   ID and notarized, so macOS opens it without warnings.
+3. **First launch:**
+   - macOS asks for **Accessibility** access. Turn EasyMove on in **System Settings → Privacy &
+     Security → Accessibility**. macOS needs this permission before an app can see clicks on the Dock
+     and move other apps' windows. EasyMove notices the change within a second, no relaunch needed.
+   - EasyMove asks once whether it should open at login. You can change that later in Settings.
 
-## Requirements
+### Requirements
 
-- macOS 15 Sequoia or later
-- Apple Silicon Mac
-- Available in English and German
+- macOS 15 Sequoia or later, Apple Silicon
+- English and German
 
-## Updates
+### Updates
 
-Updates are built in using [Sparkle](https://sparkle-project.org). On your second launch, EasyMove asks once whether to check GitHub Releases automatically once a day. You can also check manually anytime via **Check for Updates…** in the menu bar, or turn automatic checks off in **Settings…**.
-
-## FAQ & troubleshooting
-
-### Why middle-click or ⌃⌥-click instead of the Dock's right-click menu?
-
-macOS doesn't allow third-party apps to add items to the Dock's right-click menu, so EasyMove uses a click gesture on the Dock icon instead. If you build from source, you can change the keyboard modifier via `modifierGesture` in `Sources/EasyMove/DockClickWatcher.swift`.
-
-### Why didn't windows on another Space move?
-
-macOS's Accessibility API only exposes windows on the current Space, so windows on other Spaces aren't moved. Full-screen windows are also left untouched.
-
-### EasyMove still says Accessibility permission is needed, even though the toggle is on.
-
-This can happen if you replaced the app with a different build or signature. Open **System Settings → Privacy & Security → Accessibility**, select EasyMove, remove it with the `−` button, and add it again. You can also jump there directly via **Open Accessibility Settings…** in EasyMove's menu bar menu.
-
-### Upgrading from an older build (AppMover or `com.s4kr0s.EasyMove`)?
-
-Your settings carry over, but you'll need to grant Accessibility access to EasyMove again and re-enable *Launch at login* in Settings. EasyMove warns you once if an older copy is still installed so a Dock click isn't handled twice.
-
-## Building from source
-
-Building requires a Swift 6 toolchain (Xcode 26 or later).
-
-```sh
-swift build           # development build
-swift test            # unit tests
-./build.sh            # builds build/EasyMove.app
-./build.sh --install  # installs and launches /Applications/EasyMove.app
-```
-
-`./build.sh` signs with your Apple Development identity when available so the Accessibility grant survives rebuilds (with ad-hoc signing you have to re-grant it after each build). `./build.sh --release` builds a Developer ID release; see the comment at the top of `build.sh` for its environment variables. Development builds have no update feed unless `SPARKLE_FEED_URL` and `SPARKLE_PUBLIC_KEY` are set.
+EasyMove updates itself with [Sparkle](https://sparkle-project.org). On the second launch it asks once
+whether to check for updates automatically (once a day). **Check for Updates…** is in the menu bar
+menu and in **Settings…**, where you can also turn automatic checks off.
 
 ## Privacy
 
-EasyMove has no telemetry, no accounts, and no analytics. It reads the Dock and your windows only locally through the macOS Accessibility API.
+EasyMove has no accounts, analytics or telemetry. It reads the Dock and your windows locally, through
+the macOS Accessibility API.
 
-Its only network connection is the optional Sparkle update check, which fetches `appcast.xml` from GitHub Releases (and update archives from `*.githubusercontent.com`). It sends no system profile or identifier, and you can turn automatic checks off in Settings. Development builds have no update feed and make no network connections at all.
+It contacts only these servers:
 
-## Credits, support & license
+| Server | When | Why |
+| --- | --- | --- |
+| `github.com` | Update check (can be turned off) | Reads `appcast.xml` from the latest release |
+| `release-assets.githubusercontent.com` | When you install an update | Downloads the update |
+
+Update checks send no system profile or identifier. Builds from source have no update feed and make
+no network connections.
+
+## FAQ
+
+### Why middle-click or ⌃⌥-click instead of the Dock's right-click menu?
+
+macOS doesn't let other apps add items to the Dock's right-click menu, so EasyMove uses a click
+gesture on the Dock icon instead. If you build from source, you can change the modifier keys in
+`modifierGesture` in `Sources/EasyMove/DockClickWatcher.swift`.
+
+### Why didn't windows on another Space move?
+
+The macOS Accessibility API only shows windows on the current Space, so windows on other Spaces stay
+where they are. Full-screen windows are left alone too.
+
+### EasyMove still says it needs Accessibility, but the switch is on.
+
+This happens when the app was replaced by a build with a different signature. In **System Settings →
+Privacy & Security → Accessibility**, select EasyMove, remove it with **−** and add it again.
+**Open Accessibility Settings…** in EasyMove's menu takes you there.
+
+### I used an older build (AppMover or `com.s4kr0s.EasyMove`).
+
+Your settings carry over, but you need to grant Accessibility to EasyMove again and turn *Launch at
+login* back on in Settings. EasyMove tells you once if an older copy is still installed, so a Dock
+click isn't handled twice.
+
+## Build from source
+
+You need Xcode 26 or later (Swift 6).
+
+```sh
+swift build                    # development build
+swift test                     # unit tests
+./build.sh                     # builds build/EasyMove.app
+./build.sh --install           # installs and opens /Applications/EasyMove.app
+./build.sh --release           # Developer ID build: hardened runtime, notarization, zip
+Tests/BuildScriptTests.sh      # build script tests
+Tests/ReleaseScriptTests.sh    # release script tests
+```
+
+`./build.sh` signs with your Apple Development identity when there is one, so the Accessibility grant
+survives rebuilds (with ad-hoc signing you grant it again after every build). The comment at the top
+of `build.sh` lists the environment variables for release builds. Development builds have no update
+feed unless `SPARKLE_FEED_URL` and `SPARKLE_PUBLIC_KEY` are set.
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. Open an
+[issue](https://github.com/S4kr0s/EasyMove/issues) or read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+For security issues see [SECURITY.md](SECURITY.md).
+Tried it with an unusual display setup or a Dock app it doesn't handle well? An issue about it helps a lot.
+
+## Credits & license
 
 Made by **Sakros** ([sakros.de](https://sakros.de)).
-
-Built with [EasyKit](https://github.com/S4kr0s/EasyKit) and [Sparkle](https://sparkle-project.org) — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Built with [EasyKit](https://github.com/S4kr0s/EasyKit) and [Sparkle](https://sparkle-project.org); see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 <!-- Support: add GitHub Sponsors and Ko-fi links here once they exist. -->
 
