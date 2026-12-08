@@ -1,4 +1,4 @@
-# trigger off until the Mac mini is free (test rework, Dec 2026)
+# trigger off until the Mac mini is free for triggered runs (decision 2 in the status report)
 id: easymove.package
 name: macOS package tests
 kind: unit
