@@ -1,0 +1,10 @@
+# trigger off until the Mac mini is free (test rework, Dec 2026)
+id: easymove.bundle
+name: BuildScriptTests
+kind: e2e
+targets: [mac]
+# `swift build` fetches Sparkle: its last case runs the real generate_appcast from .build/artifacts.
+setup: [swift build]
+runner: {adapter: generic, cwd: ., command: Tests/BuildScriptTests.sh}
+shard: none
+budget: {tests: 45m}
