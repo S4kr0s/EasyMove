@@ -6,5 +6,6 @@ targets: [mac]
 # `swift build` fetches Sparkle: its last case runs the real generate_appcast from .build/artifacts.
 setup: [swift build]
 runner: {adapter: generic, cwd: ., command: Tests/BuildScriptTests.sh}
+# One script is one test for etest: the 30s per-test default made a green run exit 4 (run #315).
 shard: none
-budget: {tests: 45m}
+budget: {tests: 45m, test: 10m}

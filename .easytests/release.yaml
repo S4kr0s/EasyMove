@@ -5,5 +5,6 @@ kind: e2e
 targets: [mac]
 setup: []
 runner: {adapter: generic, cwd: ., command: Tests/ReleaseScriptTests.sh}
+# One script is one test for etest: the 30s per-test default made a green run exit 4 (run #315).
 shard: none
-budget: {tests: 45m}
+budget: {tests: 45m, test: 10m}
