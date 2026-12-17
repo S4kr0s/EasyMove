@@ -1,3 +1,4 @@
+import ApplicationServices
 import CoreGraphics
 import EasyMoveCore
 import XCTest
@@ -73,5 +74,45 @@ final class PlacementTests: XCTestCase {
         let cocoa = CGRect(x: 0, y: 1440, width: 1920, height: 1080)
         XCTAssertEqual(Placement.axRect(cocoa, primaryScreenHeight: 1440), CGRect(x: 0, y: -1080, width: 1920, height: 1080))
         XCTAssertEqual(Placement.axRect(Placement.axRect(cocoa, primaryScreenHeight: 1440), primaryScreenHeight: 1440), cocoa)
+    }
+
+    func testAXValueDecodingRejectsMalformedAndMismatchedAttributesSafely() {
+        XCTAssertNil(Placement.axCGPoint(nil))
+        XCTAssertNil(Placement.axCGSize(nil))
+        XCTAssertNil(Placement.axCGPoint(NSNull()))
+        XCTAssertNil(Placement.axCGSize(NSNull()))
+        XCTAssertNil(Placement.axCGPoint("bad" as NSString))
+        XCTAssertNil(Placement.axCGSize(NSNumber(value: 123)))
+
+        var pt = CGPoint(x: 120, y: 340)
+        var sz = CGSize(width: 800, height: 600)
+        let axPt = AXValueCreate(.cgPoint, &pt)!
+        let axSz = AXValueCreate(.cgSize, &sz)!
+        XCTAssertEqual(Placement.axCGPoint(axPt), pt)
+        XCTAssertEqual(Placement.axCGSize(axSz), sz)
+        // Cross-type mismatch must return nil instead of corrupting memory or crashing.
+        XCTAssertNil(Placement.axCGPoint(axSz))
+        XCTAssertNil(Placement.axCGSize(axPt))
+    }
+
+    func testDockBandFastPathRejectsContentClicksAndAcceptsDockEdges() {
+        // Bottom Dock (70pt tall) on primary display.
+        let bottomDock = screen(0, 0, 1920, 1080, menuBar: 25, dock: 70)
+        XCTAssertFalse(Placement.isPointInDockBand(CGPoint(x: 960, y: 500), screens: [bottomDock]), "center content click rejected")
+        XCTAssertFalse(Placement.isPointInDockBand(CGPoint(x: 500, y: 40), screens: [bottomDock]), "browser tab bar rejected")
+        XCTAssertTrue(Placement.isPointInDockBand(CGPoint(x: 960, y: 1040), screens: [bottomDock]), "bottom Dock hit")
+        XCTAssertTrue(Placement.isPointInDockBand(CGPoint(x: 960, y: 990), screens: [bottomDock]), "magnification zone hit")
+        XCTAssertFalse(Placement.isPointInDockBand(CGPoint(x: -50, y: 500), screens: [bottomDock]), "off-screen rejected")
+
+        // Left Dock (64pt wide).
+        let leftDock = Placement.Screen(frame: CGRect(x: 0, y: 0, width: 1920, height: 1080),
+                                        visibleFrame: CGRect(x: 64, y: 25, width: 1856, height: 1055))
+        XCTAssertTrue(Placement.isPointInDockBand(CGPoint(x: 30, y: 500), screens: [leftDock]))
+        XCTAssertFalse(Placement.isPointInDockBand(CGPoint(x: 500, y: 1060), screens: [leftDock]))
+
+        // Auto-hidden Dock (no visibleFrame inset on bottom/left/right): center rejected, edge band accepted.
+        let autoHide = screen(0, 0, 1920, 1080, menuBar: 25, dock: 0)
+        XCTAssertFalse(Placement.isPointInDockBand(CGPoint(x: 960, y: 500), screens: [autoHide]))
+        XCTAssertTrue(Placement.isPointInDockBand(CGPoint(x: 960, y: 1050), screens: [autoHide]))
     }
 }

@@ -99,4 +99,19 @@ final class LoginItemTests: XCTestCase {
             XCTAssertFalse(item.isEnabled, "\(name.rawValue) should re-read Launch at login")
         }
     }
+
+    func testDeinitRemovesNotificationObservers() {
+        let center = NotificationCenter()
+        var reads = 0
+        do {
+            let item = LoginItem(status: { reads += 1; return false }, apply: { _ in }, approvalNeeded: { false },
+                                 refreshOn: [active], center: center)
+            XCTAssertFalse(item.isEnabled)
+            XCTAssertEqual(reads, 1)
+            center.post(name: active, object: nil)
+            XCTAssertEqual(reads, 2)
+        }
+        center.post(name: active, object: nil)
+        XCTAssertEqual(reads, 2, "observers removed on deinit")
+    }
 }
