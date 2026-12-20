@@ -1,50 +1,30 @@
 import Foundation
 
-/// Keeps the Dock click tap in step with the Accessibility permission: starts it once the user grants access,
-/// and stops it when access is revoked, so EasyMove recovers both ways without a relaunch.
 public final class PermissionMonitor {
-    public enum State: Equatable, Sendable {
-        /// Accessibility isn't granted (or the grant belongs to an older signature of the app).
-        case needsPermission
-        /// Granted, but the event tap couldn't be created yet.
-        case waitingForTap
-        /// Granted and the tap is running.
-        case watching
-    }
-
+    public enum State: Equatable, Sendable { case needsPermission, waitingForTap, watching }
     public private(set) var state: State = .needsPermission
     public var onChange: ((State) -> Void)?
+    public var isPolling: Bool { timer?.isValid == true }
+    private let isTrusted: () -> Bool, startTap: () -> Bool, stopTap: () -> Void
+    private var timer: Timer?, pollInterval: TimeInterval?, pollRunLoop: RunLoop?
+    public init(isTrusted: @escaping () -> Bool, startTap: @escaping () -> Bool, stopTap: @escaping () -> Void) { self.isTrusted = isTrusted; self.startTap = startTap; self.stopTap = stopTap }
+    deinit { stopPolling() }
 
-    private let isTrusted: () -> Bool
-    private let startTap: () -> Bool
-    private let stopTap: () -> Void
-
-    public init(isTrusted: @escaping () -> Bool, startTap: @escaping () -> Bool, stopTap: @escaping () -> Void) {
-        self.isTrusted = isTrusted
-        self.startTap = startTap
-        self.stopTap = stopTap
-    }
-
-    /// Re-checks every `interval` seconds, also while a modal alert runs (common run-loop modes), so a
-    /// grant made while EasyMove shows an alert starts the tap at once.
     @discardableResult
     public func poll(every interval: TimeInterval, on runLoop: RunLoop = .main) -> Timer {
-        let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in self?.evaluate() }
-        runLoop.add(timer, forMode: .common)
-        return timer
+        pollInterval = interval; pollRunLoop = runLoop; stopPolling()
+        let t = Timer(timeInterval: interval, repeats: true) { [weak self] _ in self?.evaluate() }
+        if state != .watching { runLoop.add(t, forMode: .common); timer = t } else { t.invalidate() }
+        return t
     }
+    public func stopPolling() { timer?.invalidate(); timer = nil }
 
-    /// Re-checks the permission. Call it on launch, from a timer and when the system reports an Accessibility change.
     public func evaluate() {
-        let next: State
-        if isTrusted() {
-            next = state == .watching || startTap() ? .watching : .waitingForTap
-        } else {
-            if state == .watching { stopTap() }
-            next = .needsPermission
+        let next: State = isTrusted() ? (state == .watching || startTap() ? .watching : .waitingForTap) : { if state == .watching { stopTap() }; return .needsPermission }()
+        if next == .watching { stopPolling() } else if timer == nil, let i = pollInterval, let rl = pollRunLoop {
+            let t = Timer(timeInterval: i, repeats: true) { [weak self] _ in self?.evaluate() }; rl.add(t, forMode: .common); timer = t
         }
         guard next != state else { return }
-        state = next
-        onChange?(next)
+        state = next; onChange?(next)
     }
 }

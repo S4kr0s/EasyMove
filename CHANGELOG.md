@@ -2,6 +2,12 @@
 
 All notable changes to EasyMove are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-17
+
+### Changed
+- Eliminated idle polling and global Dock AX IPC, fixed AXValue safety hazards, and streamlined the codebase.
+- Updated `EasyKit` to 1.0.1 for lower idle CPU, smaller memory footprint, and deferred updater startup.
+
 ## [1.0.0] - 2026-11-30
 
 First public release: free and open source under GPL-3.0.

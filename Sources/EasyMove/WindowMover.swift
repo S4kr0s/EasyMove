@@ -1,75 +1,24 @@
 import AppKit
 import EasyMoveCore
 
-/// Moves all windows of an app onto the screen that currently contains the mouse pointer.
 enum WindowMover {
     static func moveWindows(of app: NSRunningApplication) {
-        guard let target = screenUnderMouse() else { return }
-        let axApp = AXUIElementCreateApplication(app.processIdentifier)
-        let windows = (copyAttribute(axApp, kAXWindowsAttribute) as? [AXUIElement]) ?? []
-
-        for window in windows {
-            let subrole = copyAttribute(window, kAXSubroleAttribute) as? String
-            guard subrole == kAXStandardWindowSubrole || subrole == kAXDialogSubrole else { continue }
-            if copyAttribute(window, "AXFullScreen") as? Bool == true { continue }
-            if copyAttribute(window, kAXMinimizedAttribute) as? Bool == true {
-                AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
-            }
-            guard let frame = frame(of: window) else { continue }
-            let newFrame = place(frame, on: target)
-            setSize(window, newFrame.size)
-            setPosition(window, newFrame.origin)
-            setSize(window, newFrame.size) // some apps clamp size against the old screen first
-            AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+        let screens = NSScreen.screens, h = screens.first?.frame.height ?? 0, mouse = NSEvent.mouseLocation
+        guard let target = screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }) ?? NSScreen.main else { return }
+        let axScreens = screens.map { axScreen($0, h) }, axTarget = axScreen(target, h)
+        for w in (copyAttribute(AXUIElementCreateApplication(app.processIdentifier), kAXWindowsAttribute) as? [AXUIElement]) ?? [] {
+            let sub = copyAttribute(w, kAXSubroleAttribute) as? String
+            guard sub == kAXStandardWindowSubrole || sub == kAXDialogSubrole, copyAttribute(w, "AXFullScreen") as? Bool != true else { continue }
+            if copyAttribute(w, kAXMinimizedAttribute) as? Bool == true { AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, kCFBooleanFalse) }
+            guard let pos = Placement.axCGPoint(copyAttribute(w, kAXPositionAttribute)), let size = Placement.axCGSize(copyAttribute(w, kAXSizeAttribute)) else { continue }
+            let f = Placement.place(CGRect(origin: pos, size: size), on: axTarget, screens: axScreens)
+            setAX(w, kAXSizeAttribute, .cgSize, f.size); setAX(w, kAXPositionAttribute, .cgPoint, f.origin); setAX(w, kAXSizeAttribute, .cgSize, f.size)
+            AXUIElementPerformAction(w, kAXRaiseAction as CFString)
         }
         app.activate()
     }
-
-    // MARK: - Geometry (AX coordinates: top-left origin of the primary screen)
-
-    private static func place(_ frame: CGRect, on target: NSScreen) -> CGRect {
-        Placement.place(frame, on: axScreen(target), screens: NSScreen.screens.map(axScreen))
-    }
-
-    static func screenUnderMouse() -> NSScreen? {
-        let p = NSEvent.mouseLocation
-        return NSScreen.screens.first { NSMouseInRect(p, $0.frame, false) } ?? NSScreen.main
-    }
-
-    private static func axScreen(_ screen: NSScreen) -> Placement.Screen {
-        let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
-        return Placement.Screen(frame: Placement.axRect(screen.frame, primaryScreenHeight: primaryHeight),
-                                visibleFrame: Placement.axRect(screen.visibleFrame, primaryScreenHeight: primaryHeight))
-    }
-
-    // MARK: - AX helpers
-
-    static func copyAttribute(_ element: AXUIElement, _ attribute: String) -> AnyObject? {
-        var value: AnyObject?
-        guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
-        return value
-    }
-
-    private static func frame(of window: AXUIElement) -> CGRect? {
-        guard let posValue = copyAttribute(window, kAXPositionAttribute),
-              let sizeValue = copyAttribute(window, kAXSizeAttribute) else { return nil }
-        var pos = CGPoint.zero, size = CGSize.zero
-        AXValueGetValue(posValue as! AXValue, .cgPoint, &pos)
-        AXValueGetValue(sizeValue as! AXValue, .cgSize, &size)
-        return CGRect(origin: pos, size: size)
-    }
-
-    private static func setPosition(_ window: AXUIElement, _ point: CGPoint) {
-        var p = point
-        if let v = AXValueCreate(.cgPoint, &p) {
-            AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, v)
-        }
-    }
-
-    private static func setSize(_ window: AXUIElement, _ size: CGSize) {
-        var s = size
-        if let v = AXValueCreate(.cgSize, &s) {
-            AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, v)
-        }
-    }
+    static func axScreens() -> [Placement.Screen] { let s = NSScreen.screens, h = s.first?.frame.height ?? 0; return s.map { axScreen($0, h) } }
+    private static func axScreen(_ s: NSScreen, _ h: CGFloat) -> Placement.Screen { Placement.Screen(frame: Placement.axRect(s.frame, primaryScreenHeight: h), visibleFrame: Placement.axRect(s.visibleFrame, primaryScreenHeight: h)) }
+    static func copyAttribute(_ el: AXUIElement, _ attr: String) -> AnyObject? { var v: AnyObject?; return AXUIElementCopyAttributeValue(el, attr as CFString, &v) == .success ? v : nil }
+    private static func setAX<T: BitwiseCopyable>(_ w: AXUIElement, _ attr: String, _ type: AXValueType, _ val: T) { var copy = val; if let v = AXValueCreate(type, &copy) { AXUIElementSetAttributeValue(w, attr as CFString, v) } }
 }

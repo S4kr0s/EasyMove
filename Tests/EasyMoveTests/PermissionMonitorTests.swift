@@ -74,4 +74,38 @@ final class PermissionMonitorTests: XCTestCase {
         XCTAssertEqual(monitor.state, .watching)
         XCTAssertEqual(stops, 0, "a tap that never started is not stopped")
     }
+
+    func testPollingStopsImmediatelyOnceWatchingAndResumesOnRevocation() {
+        let monitor = makeMonitor()
+        let timer = monitor.poll(every: 1, on: .current)
+        XCTAssertTrue(monitor.isPolling)
+        XCTAssertTrue(timer.isValid)
+
+        trusted = true
+        monitor.evaluate()
+        XCTAssertEqual(monitor.state, .watching)
+        XCTAssertFalse(monitor.isPolling, "zero idle wakeups once trusted and watching")
+        XCTAssertFalse(timer.isValid)
+
+        // Revoking access resumes polling automatically until re-granted.
+        trusted = false
+        monitor.evaluate()
+        XCTAssertEqual(monitor.state, .needsPermission)
+        XCTAssertTrue(monitor.isPolling)
+
+        trusted = true
+        monitor.evaluate()
+        XCTAssertEqual(monitor.state, .watching)
+        XCTAssertFalse(monitor.isPolling)
+    }
+
+    func testPollWhenAlreadyWatchingStartsNoIdleTimer() {
+        trusted = true
+        let monitor = makeMonitor()
+        monitor.evaluate()
+        XCTAssertEqual(monitor.state, .watching)
+        let timer = monitor.poll(every: 1, on: .current)
+        XCTAssertFalse(monitor.isPolling)
+        XCTAssertFalse(timer.isValid)
+    }
 }

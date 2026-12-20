@@ -1,61 +1,45 @@
+import ApplicationServices
 import CoreGraphics
+import Foundation
 
-/// Where a moved window lands. All rects are in AX coordinates (top-left origin of the primary screen),
-/// so the math has no AppKit dependency and can be tested with any display layout.
 public enum Placement {
     public struct Screen: Equatable, Sendable {
-        /// The whole display.
-        public let frame: CGRect
-        /// The display minus the menu bar and the Dock.
-        public let visibleFrame: CGRect
-
-        public init(frame: CGRect, visibleFrame: CGRect) {
-            self.frame = frame
-            self.visibleFrame = visibleFrame
-        }
+        public let frame, visibleFrame: CGRect
+        public init(frame: CGRect, visibleFrame: CGRect) { self.frame = frame; self.visibleFrame = visibleFrame }
     }
 
-    /// Keeps the window's relative position from its source screen, shrinks it if it doesn't fit,
-    /// and centers windows that are on no screen (for example left behind by a disconnected display).
     public static func place(_ frame: CGRect, on target: Screen, screens: [Screen]) -> CGRect {
-        let dst = target.visibleFrame
-        var size = CGSize(width: min(frame.width, dst.width), height: min(frame.height, dst.height))
-        size = CGSize(width: max(size.width, 1), height: max(size.height, 1))
-
-        var origin: CGPoint
+        let dst = target.visibleFrame, sz = CGSize(width: max(min(frame.width, dst.width), 1), height: max(min(frame.height, dst.height), 1))
+        var o: CGPoint
         switch sourceScreen(for: frame, screens: screens) {
-        case nil:
-            origin = CGPoint(x: dst.midX - size.width / 2, y: dst.midY - size.height / 2)
-        case target?: // already there; just clamp below
-            origin = frame.origin
+        case nil: o = CGPoint(x: dst.midX - sz.width / 2, y: dst.midY - sz.height / 2)
+        case target?: o = frame.origin
         case let source?:
-            let src = source.visibleFrame
-            let fx = src.width > frame.width ? (frame.minX - src.minX) / (src.width - frame.width) : 0.5
-            let fy = src.height > frame.height ? (frame.minY - src.minY) / (src.height - frame.height) : 0.5
-            origin = CGPoint(x: dst.minX + clamp01(fx) * (dst.width - size.width),
-                             y: dst.minY + clamp01(fy) * (dst.height - size.height))
+            let src = source.visibleFrame, fx = src.width > frame.width ? (frame.minX - src.minX) / (src.width - frame.width) : 0.5, fy = src.height > frame.height ? (frame.minY - src.minY) / (src.height - frame.height) : 0.5
+            o = CGPoint(x: dst.minX + min(max(fx, 0), 1) * (dst.width - sz.width), y: dst.minY + min(max(fy, 0), 1) * (dst.height - sz.height))
         }
-        origin.x = min(max(origin.x, dst.minX), dst.maxX - size.width)
-        origin.y = min(max(origin.y, dst.minY), dst.maxY - size.height)
-        return CGRect(origin: origin, size: size)
+        return CGRect(origin: CGPoint(x: min(max(o.x, dst.minX), dst.maxX - sz.width), y: min(max(o.y, dst.minY), dst.maxY - sz.height)), size: sz)
     }
 
-    /// The screen with the largest overlap with the window, or nil if the window is on no screen.
     public static func sourceScreen(for frame: CGRect, screens: [Screen]) -> Screen? {
-        var best: (screen: Screen, area: CGFloat)?
-        for screen in screens {
-            let overlap = screen.frame.intersection(frame)
-            guard !overlap.isNull else { continue }
-            let area = overlap.width * overlap.height
-            if area > (best?.area ?? 0) { best = (screen, area) }
+        screens.compactMap { let o = $0.frame.intersection(frame); return o.isNull ? nil : ($0, o.width * o.height) }.max { $0.1 < $1.1 }?.0
+    }
+    public static func axRect(_ r: CGRect, primaryScreenHeight h: CGFloat) -> CGRect { CGRect(x: r.minX, y: h - r.maxY, width: r.width, height: r.height) }
+
+    public static func isPointInDockBand(_ p: CGPoint, screens: [Screen], magnificationMargin m: CGFloat = 32, autoHideEdgeBand b: CGFloat = 180) -> Bool {
+        guard let s = screens.first(where: { $0.frame.contains(p) }) else { return false }
+        let f = s.frame, v = s.visibleFrame
+        if screens.contains(where: { ($0.visibleFrame.minX - $0.frame.minX) > 1 || ($0.frame.maxX - $0.visibleFrame.maxX) > 1 || ($0.frame.maxY - $0.visibleFrame.maxY) > 1 }) {
+            return (f.maxY - v.maxY > 1 && p.y >= v.maxY - m) || (v.minX - f.minX > 1 && p.x <= v.minX + m) || (f.maxX - v.maxX > 1 && p.x >= v.maxX - m)
         }
-        return best?.screen
+        return p.y >= f.maxY - b || p.x <= f.minX + b || p.x >= f.maxX - b
     }
 
-    /// Converts a Cocoa rect (bottom-left origin) to AX coordinates (top-left origin). The transform is its own inverse.
-    public static func axRect(_ rect: CGRect, primaryScreenHeight: CGFloat) -> CGRect {
-        CGRect(x: rect.minX, y: primaryScreenHeight - rect.maxY, width: rect.width, height: rect.height)
+    public static func axCGPoint(_ value: AnyObject?) -> CGPoint? { decodeAX(value, .cgPoint, CGPoint.zero) }
+    public static func axCGSize(_ value: AnyObject?) -> CGSize? { decodeAX(value, .cgSize, CGSize.zero) }
+    private static func decodeAX<T: BitwiseCopyable>(_ value: AnyObject?, _ type: AXValueType, _ initial: T) -> T? {
+        guard let value, CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
+        let ax = unsafeBitCast(value, to: AXValue.self); guard AXValueGetType(ax) == type else { return nil }
+        var out = initial; return AXValueGetValue(ax, type, &out) ? out : nil
     }
-
-    private static func clamp01(_ v: CGFloat) -> CGFloat { min(max(v, 0), 1) }
 }
