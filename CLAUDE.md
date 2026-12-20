@@ -15,6 +15,17 @@ Menu-bar app, bundle identifier `de.sakros.EasyMove`, macOS 15+, Apple Silicon o
 - Releases: push tag `v<VERSION>`; `.github/workflows/release.yml` builds in the protected `release` environment and publishes the zip and `appcast.xml`. Only Philipp pushes tags.
 - Accessibility: a new signature or bundle ID needs a new grant. Granting is a click in System Settings; never script around TCC. Language checks: `build/EasyMove.app/Contents/MacOS/EasyMove -AppleLanguages "(de)"`.
 
+<!-- etest:agents:begin -->
+This repo's tests run on EasyTests, the home LAN's test runner (`etest`; `etest --help`). Suites (all Mac):
+  - `easymove.package`: `swift test`, the XCTest unit tests (Placement, Migration, PermissionMonitor, LoginItem, Localization)
+  - `easymove.bundle`: `Tests/BuildScriptTests.sh` (build.sh with stubbed Apple tools; needs `swift build` for Sparkle's tools)
+  - `easymove.release`: `Tests/ReleaseScriptTests.sh` (release scripts with a stubbed gh)
+  - `easymove.drag`: manual two-display drag and Accessibility revocation checklist
+- `etest run <suite> --wait` from your checkout runs it on the right device against your working tree (uncommitted changes included) and prints the verdict. Prefer it to running the suite by hand.
+- Exit codes: 0 pass · 1 test failure (yours to fix) · 2 infra (a device or tool problem, not your code: report it, don't change tests for it) · 3 still running after the wait (`etest wait <run>` picks it up again) · 4 over budget · 5 cancelled.
+- After a failure: `etest log <run> [test]`, fix, then `etest rerun <run> --failed --wait`. `etest history <suite> [test]` shows whether a test is flaky or was already failing on main.
+<!-- etest:agents:end -->
+
 <!-- tix:agents:begin -->
 tix holds this repo's tickets. Use it only when Philipp mentions tix or a ticket, or in a tix run (`TIX_RUN` or `TIX_BATCH` set, or a folder under `~/Projects/.tix-wt`); otherwise work on a branch with a PR to main. In a tix run, run `tix claim <id>`; it prints your steps. Coordinators: `tix procedure coordinator --project EMOV`.
 <!-- tix:agents:end -->

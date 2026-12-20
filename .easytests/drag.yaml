@@ -1,0 +1,12 @@
+# Manual: needs two displays with different scale factors and a granted Accessibility permission.
+# Not run by etest (no trigger); written as the audit describes it (test rework, Dec 2026).
+id: easymove.drag
+name: Window move across two screens
+kind: manual
+targets: [mac]
+setup: []
+manual:
+  - key: drag
+    instruction: Use a disposable app window on two different scale-factor displays. Move it across screens and revoke Accessibility during a second drag.
+    expect: The first move ends inside the target visible frame. Revocation releases input and the window remains reachable.
+budget: {tests: 20m}
